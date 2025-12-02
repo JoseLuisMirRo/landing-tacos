@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import Link from "next/link"
 
 const TACO_PRICE = 7
 const EXTRAS = 15
@@ -98,18 +97,9 @@ export default function Home() {
                 <span className="text-2xl font-bold text-orange-600">${orderDetails.totalPrice} MXN</span>
               </div>
             </div>
-            <div className="flex gap-2">
-              <Button onClick={handleNewOrder} className="flex-1 bg-orange-600 hover:bg-orange-700">
-                Nuevo Pedido
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                className="flex-1 border-orange-600 text-orange-600 hover:bg-orange-50 bg-transparent"
-              >
-                <Link href="/admin">Ver Todos</Link>
-              </Button>
-            </div>
+            <Button onClick={handleNewOrder} className="w-full bg-orange-600 hover:bg-orange-700">
+              Nuevo Pedido
+            </Button>
           </CardContent>
         </Card>
       </div>
