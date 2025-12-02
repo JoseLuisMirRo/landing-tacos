@@ -148,21 +148,12 @@ El proyecto estará disponible en: `http://localhost:3000`
 
 ## 🚀 Despliegue
 
-Para desplegar en producción:
+Para desplegar en producción, consulta la **guía completa de despliegue**: [DEPLOY.md](./DEPLOY.md)
 
-1. **Vercel** (recomendado para Next.js):
-   ```bash
-   pnpm build
-   vercel deploy
-   ```
-
-2. Configura las variables de entorno en tu plataforma de despliegue:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-
-3. Actualiza la URL de redirección en Supabase:
-   - Ve a **Authentication** → **URL Configuration**
-   - Agrega tu URL de producción en "Redirect URLs"
+**Resumen rápido:**
+1. **Vercel** (recomendado para Next.js) - Puedes hacer deploy directo
+2. Configura las variables de entorno en Vercel
+3. Actualiza la URL de redirección en Supabase
 
 ---
 
