@@ -10,11 +10,13 @@ import { Label } from "@/components/ui/label"
 
 const TACO_PRICE = 7
 const EXTRAS = 15
+const MIN_EXTRAS = 15
+const MAX_EXTRAS = 25
 const MAX_TACOS = 15
 
 export default function Home() {
   const [name, setName] = useState("")
-  const [tacoCount, setTacoCount] = useState(1)
+  const [tacoCount, setTacoCount] = useState("1")
   const [isLoading, setIsLoading] = useState(false)
   const [orderComplete, setOrderComplete] = useState(false)
   const [tacoCountError, setTacoCountError] = useState<string | null>(null)
@@ -23,38 +25,99 @@ export default function Home() {
     name: string
     tacoCount: number
     totalPrice: number
+    adjustedExtras: number
   } | null>(null)
 
+  // Redondear al múltiplo de 5 más cercano (termina en 5 o 0)
+  const roundToNearest5 = (value: number): number => {
+    return Math.round(value / 5) * 5
+  }
+
+  // Calcular total redondeado y extras ajustados con límites
+  const calculateTotalWithRounding = (count: number) => {
+    const tacosSubtotal = count * TACO_PRICE
+    const baseTotal = tacosSubtotal + EXTRAS
+    
+    // Intentar redondear el total al múltiplo de 5 más cercano
+    const roundedTotal = roundToNearest5(baseTotal)
+    
+    // Calcular los extras necesarios para alcanzar el total redondeado
+    let adjustedExtras = roundedTotal - tacosSubtotal
+    
+    // Aplicar límites: mínimo 15, máximo 25
+    adjustedExtras = Math.max(MIN_EXTRAS, Math.min(MAX_EXTRAS, adjustedExtras))
+    
+    // Calcular el total con los extras limitados
+    let finalTotal = tacosSubtotal + adjustedExtras
+    
+    // Intentar redondear el total final respetando los límites de extras
+    const possibleRoundedUp = Math.ceil(finalTotal / 5) * 5
+    const possibleRoundedDown = Math.floor(finalTotal / 5) * 5
+    
+    const extrasForUp = possibleRoundedUp - tacosSubtotal
+    const extrasForDown = possibleRoundedDown - tacosSubtotal
+    
+    // Elegir el redondeo más cercano que respete los límites
+    if (extrasForUp >= MIN_EXTRAS && extrasForUp <= MAX_EXTRAS) {
+      if (extrasForDown >= MIN_EXTRAS && extrasForDown <= MAX_EXTRAS) {
+        // Ambos son válidos, elegir el más cercano
+        finalTotal = Math.abs(possibleRoundedUp - finalTotal) < Math.abs(possibleRoundedDown - finalTotal) 
+          ? possibleRoundedUp 
+          : possibleRoundedDown
+        adjustedExtras = finalTotal - tacosSubtotal
+      } else {
+        // Solo el redondeo hacia arriba es válido
+        finalTotal = possibleRoundedUp
+        adjustedExtras = extrasForUp
+      }
+    } else if (extrasForDown >= MIN_EXTRAS && extrasForDown <= MAX_EXTRAS) {
+      // Solo el redondeo hacia abajo es válido
+      finalTotal = possibleRoundedDown
+      adjustedExtras = extrasForDown
+    }
+    // Si ninguno respeta los límites, mantener finalTotal como está
+    
+    return {
+      baseTotal,
+      roundedTotal: finalTotal,
+      adjustedExtras,
+    }
+  }
+
+  // Para compatibilidad con código existente
   const calculateTotal = (count: number) => {
-    return count * TACO_PRICE + EXTRAS
+    return calculateTotalWithRounding(count).roundedTotal
   }
 
   const handleTacoCountChange = (value: string) => {
-    const numValue = Number.parseInt(value) || 0
+    setTacoCountError(null)
+    setTacoCount(value)
+    
+    if (value === "") return
+    
+    const numValue = Number.parseInt(value)
+    if (Number.isNaN(numValue)) return
     
     if (numValue > MAX_TACOS) {
       setTacoCountError(`El máximo permitido es ${MAX_TACOS} tacos`)
-      setTacoCount(MAX_TACOS)
-    } else if (numValue < 1) {
-      setTacoCountError(null)
-      setTacoCount(1)
-    } else {
-      setTacoCountError(null)
-      setTacoCount(numValue)
+      setTacoCount(MAX_TACOS.toString())
     }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     
-    // Validar antes de enviar
-    if (tacoCount > MAX_TACOS) {
-      setTacoCountError(`El máximo permitido es ${MAX_TACOS} tacos`)
+    const numValue = Number.parseInt(tacoCount) || 1
+    
+    if (tacoCount === "" || numValue < 1) {
+      setTacoCountError("Debes pedir al menos 1 taco")
+      setTacoCount("1")
       return
     }
     
-    if (tacoCount < 1) {
-      setTacoCountError("Debes pedir al menos 1 taco")
+    if (numValue > MAX_TACOS) {
+      setTacoCountError(`El máximo permitido es ${MAX_TACOS} tacos`)
+      setTacoCount(MAX_TACOS.toString())
       return
     }
     
@@ -62,7 +125,8 @@ export default function Home() {
     setTacoCountError(null)
     setRateLimitError(null)
 
-    const totalPrice = calculateTotal(tacoCount)
+    const { roundedTotal, adjustedExtras } = calculateTotalWithRounding(numValue)
+    const totalPrice = roundedTotal
 
     try {
       const response = await fetch("/api/orders", {
@@ -72,7 +136,7 @@ export default function Home() {
         },
         body: JSON.stringify({
           name: name.trim(),
-          taco_count: tacoCount,
+          taco_count: numValue,
           total_price: totalPrice,
         }),
       })
@@ -92,8 +156,9 @@ export default function Home() {
 
       setOrderDetails({
         name: name.trim(),
-        tacoCount,
+        tacoCount: numValue,
         totalPrice,
+        adjustedExtras,
       })
       setOrderComplete(true)
     } catch (error) {
@@ -110,7 +175,7 @@ export default function Home() {
     setOrderComplete(false)
     setOrderDetails(null)
     setName("")
-    setTacoCount(1)
+    setTacoCount("1")
     setTacoCountError(null)
     setRateLimitError(null)
   }
@@ -140,7 +205,7 @@ export default function Home() {
               </div>
               <div className="flex justify-between items-center pb-2 border-b border-orange-200">
                 <span className="font-medium text-gray-700">Refresco y vasos:</span>
-                <span className="text-lg text-gray-800">${EXTRAS} MXN</span>
+                <span className="text-lg text-gray-800">${orderDetails.adjustedExtras} MXN</span>
               </div>
               <div className="flex justify-between items-center pt-2">
                 <span className="text-xl font-bold text-orange-900">TOTAL A PAGAR:</span>
@@ -193,6 +258,12 @@ export default function Home() {
                 required
                 value={tacoCount}
                 onChange={(e) => handleTacoCountChange(e.target.value)}
+                onBlur={() => {
+                  if (tacoCount === "" || Number.parseInt(tacoCount) < 1) {
+                    setTacoCount("1")
+                    setTacoCountError(null)
+                  }
+                }}
                 className={`border-orange-200 focus:border-orange-400 ${
                   tacoCountError ? "border-red-500 focus:border-red-500" : ""
                 }`}
@@ -215,17 +286,23 @@ export default function Home() {
                 <span className="font-medium">${TACO_PRICE} MXN</span>
               </div>
               <div className="flex justify-between text-sm text-gray-700">
-                <span>Subtotal ({tacoCount} tacos):</span>
-                <span className="font-medium">${tacoCount * TACO_PRICE} MXN</span>
+                <span>Subtotal ({Number.parseInt(tacoCount) || 1} tacos):</span>
+                <span className="font-medium">${(Number.parseInt(tacoCount) || 1) * TACO_PRICE} MXN</span>
               </div>
-              <div className="flex justify-between text-sm text-gray-700">
-                <span>Refresco y vasos:</span>
-                <span className="font-medium">+${EXTRAS} MXN</span>
-              </div>
+              {(() => {
+                const count = Number.parseInt(tacoCount) || 1
+                const { adjustedExtras } = calculateTotalWithRounding(count)
+                return (
+                  <div className="flex justify-between text-sm text-gray-700">
+                    <span>Refresco y vasos:</span>
+                    <span className="font-medium">+${adjustedExtras} MXN</span>
+                  </div>
+                )
+              })()}
               <div className="border-t border-orange-300 pt-2 mt-2">
                 <div className="flex justify-between text-lg font-bold text-orange-800">
                   <span>Total a pagar:</span>
-                  <span>${calculateTotal(tacoCount)} MXN</span>
+                  <span>${calculateTotal(Number.parseInt(tacoCount) || 1)} MXN</span>
                 </div>
               </div>
             </div>
@@ -233,7 +310,7 @@ export default function Home() {
             <Button
               type="submit"
               className="w-full bg-orange-600 hover:bg-orange-700 text-lg h-12"
-              disabled={isLoading || tacoCount > MAX_TACOS || tacoCount < 1}
+              disabled={isLoading || !tacoCount || Number.parseInt(tacoCount) < 1 || Number.parseInt(tacoCount) > MAX_TACOS}
             >
               {isLoading ? "Procesando..." : "Confirmar Pedido"}
             </Button>
